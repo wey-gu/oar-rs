@@ -286,7 +286,8 @@ async fn antigravity_login() -> Login {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    match tokio::time::timeout(Duration::from_secs(5), query.status()).await {
+    let status = async { crate::process::spawn(&mut query)?.wait().await };
+    match tokio::time::timeout(Duration::from_secs(5), status).await {
         Ok(Ok(status)) => checked(status.success()),
         _ => Login::Unknown,
     }

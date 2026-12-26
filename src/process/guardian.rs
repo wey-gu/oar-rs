@@ -11,7 +11,8 @@ impl Guardian {
 
     fn spawn(pid: u32, input: &ChildStdin, grace: Duration) -> std::io::Result<ChildStdin> {
         let keep_alive = input.as_fd().try_clone_to_owned()?;
-        let mut guard = Command::new("/bin/sh")
+        let mut command = Command::new("/bin/sh");
+        command
             .args(["-c", include_str!("guardian.sh"), "oar-guardian"])
             .arg(pid.to_string())
             .arg(std::process::id().to_string())
@@ -25,8 +26,8 @@ impl Guardian {
             .stdin(Stdio::piped())
             .stdout(Stdio::from(keep_alive))
             .stderr(Stdio::null())
-            .kill_on_drop(false)
-            .spawn()?;
+            .kill_on_drop(false);
+        let mut guard = super::spawn(&mut command)?;
         let control = guard.stdin.take().expect("piped guardian stdin");
         tokio::spawn(async move {
             let _ = guard.wait().await;

@@ -146,7 +146,7 @@ impl Launch {
         #[cfg(not(windows))]
         let result = {
             let mut command = command;
-            command.spawn().map(|child| {
+            spawn(&mut command).map(|child| {
                 let group = OwnedGroup { pid: child.id() };
                 (child, group)
             })
@@ -162,6 +162,18 @@ impl Launch {
             ))
         })
     }
+}
+
+/// Start every child through here. Apple systems cannot create a pipe that is
+/// already close-on-exec, so a child started by another thread at that moment
+/// inherits it and holds it open for as long as it runs.
+#[cfg(not(windows))]
+pub(crate) fn spawn(command: &mut Command) -> std::io::Result<Child> {
+    #[cfg(target_vendor = "apple")]
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    #[cfg(target_vendor = "apple")]
+    let _guard = ONE_AT_A_TIME.lock();
+    command.spawn()
 }
 
 // Root termination and pipe EOF are independent. Start a single deadline at
@@ -772,6 +784,48 @@ pub(crate) mod terminal;
 mod tests {
     use super::*;
     use std::os::unix::process::CommandExt;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+    async fn parallel_launch_peer() {
+        if std::env::var_os("OAR_TEST_PARALLEL_LAUNCH").is_none() {
+            return;
+        }
+        async fn descriptors() -> Vec<String> {
+            let launch = Launch::new("/bin/ls").args(["/dev/fd"]);
+            let output = launch.capture(Duration::from_secs(10), None).await;
+            let stdout = output.unwrap().stdout;
+            stdout.split_whitespace().map(str::to_owned).collect()
+        }
+        let expected = descriptors().await;
+        assert!(expected.len() >= 3, "{expected:?}");
+        let mut tasks = tokio::task::JoinSet::new();
+        for _ in 0..8 {
+            let expected = expected.clone();
+            tasks.spawn(async move {
+                for _ in 0..250 {
+                    assert_eq!(descriptors().await, expected);
+                }
+            });
+        }
+        while let Some(result) = tasks.join_next().await {
+            result.unwrap();
+        }
+    }
+
+    // In its own process, because parallel tests open other descriptors.
+    #[tokio::test]
+    async fn parallel_launches_do_not_inherit_each_others_pipes() {
+        let output = Launch::new(std::env::current_exe().unwrap())
+            .args(["--exact", "process::tests::parallel_launch_peer"])
+            .env(&Environment::from([(
+                "OAR_TEST_PARALLEL_LAUNCH".into(),
+                Some("1".into()),
+            )]))
+            .capture(Duration::from_secs(60), None)
+            .await
+            .unwrap();
+        assert!(output.success, "{}", output.stdout);
+    }
 
     // Test-only child whose helper inherits the pipes in its own process group.
     #[test]
