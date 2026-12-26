@@ -125,6 +125,24 @@ fn claude_options(o: &SessionOptions, p: &mut Prepared) -> Result<()> {
     }
     let host = claude_callbacks(o);
     let mut mode = false;
+    if o.approvals.is_some()
+        && normalized_launch_flags(&o.launch_args).iter().any(|flag| {
+            matches!(
+                flag.as_str(),
+                "--permission-mode"
+                    | "--permission-prompts"
+                    | "--dangerously-skip-permissions"
+                    | "--allow-dangerously-skip-permissions"
+                    | "--allowed-tools"
+                    | "--settings"
+            )
+        })
+    {
+        return Err(Error::unsupported(
+            "approvals",
+            "Claude approval policies cannot be combined with launch arguments that change permissions",
+        ));
+    }
     for (index, a) in o.launch_args.iter().enumerate() {
         let arg = a.split('=').next().unwrap_or_default();
         if (arg == "--settings" && settings != json!({}))
@@ -134,17 +152,6 @@ fn claude_options(o: &SessionOptions, p: &mut Prepared) -> Result<()> {
             return Err(Error::unsupported(
                 "launchArgs",
                 "cannot override managed settings",
-            ));
-        }
-        if o.approvals.is_some()
-            && matches!(
-                arg,
-                "--permission-mode" | "--permission-prompts" | "--dangerously-skip-permissions"
-            )
-        {
-            return Err(Error::unsupported(
-                "approvals",
-                "Claude approval policies manage native permission flags",
             ));
         }
         if arg == "--permission-mode" {

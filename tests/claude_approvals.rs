@@ -433,18 +433,27 @@ async fn unverified_versions_and_managed_flag_overrides_fail_before_spawn() {
                 "{error}"
             );
         }
-        for flag in [
-            "--dangerously-skip-permissions",
-            "--permission-mode=acceptEdits",
-            "--permission-prompts=none",
-            "--permission-prompt-tool=other",
+        let settings = r#"{"permissions":{"allow":["Bash"]}}"#;
+        let inline_settings = format!("--settings={settings}");
+        for flags in [
+            vec!["--dangerously-skip-permissions"],
+            vec!["--allow-dangerously-skip-permissions"],
+            vec!["--permission-mode=acceptEdits"],
+            vec!["--permission-prompts=none"],
+            vec!["--permission-prompt-tool=other"],
+            vec!["--allowedTools", "Bash"],
+            vec!["--allowedTools=Bash"],
+            vec!["--allowed-tools", "Bash"],
+            vec!["--allowed-tools=Bash"],
+            vec!["--settings", settings],
+            vec![inline_settings.as_str()],
         ] {
             let mut opts = peer.options(policy, false, json!({}));
-            opts.launch_args = vec![flag.to_string()];
+            opts.launch_args = flags.iter().map(|flag| flag.to_string()).collect();
             let result = claude_runtime().session(&peer.ins, opts).await;
             assert!(
                 matches!(result, Err(Error::UnsupportedOption { .. })),
-                "{flag}"
+                "{flags:?}"
             );
         }
     }

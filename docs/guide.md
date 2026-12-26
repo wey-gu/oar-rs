@@ -44,9 +44,9 @@ Set `SessionOptions::approvals` on every open, resume or fork. `Some(ApprovalPol
 
 | Runtime | Default | Explicit host or decline policy |
 | --- | --- | --- |
-| [Claude Code 2.1.274+](../tests/claude_approvals.rs) | `--dangerously-skip-permissions` | Uses `--permission-prompt-tool stdio` with `default` for host decisions and `dontAsk` for decline. With host questions, decline uses `default` and denies tool requests over stdio. |
+| [Claude Code 2.1.274+](../tests/claude_approvals.rs) | `--dangerously-skip-permissions` | Uses `--permission-prompt-tool stdio` with `default` for host decisions and `dontAsk` for decline. With host questions, decline uses `default` and denies tool requests over stdio. OAR rejects launch flags that change permissions, such as `--allowedTools` and `--settings`. |
 | [Qwen Code 0.26.0+](../tests/qwen_approvals.rs) | `--approval-mode yolo` | Both policies use `--approval-mode default`. Host mode waits for a decision on `can_use_tool`. Decline sends a native denial. OAR rejects conflicting flags such as `--allowed-tools` and `--allowedTools`. |
-| [CodeBuddy](../tests/acp_approvals.rs) | `bypassPermissions` | ACP `default` or `dontAsk`. Conflicting launch flags such as `-y` or `--allowedTools` are refused. |
+| [CodeBuddy](../tests/acp_approvals.rs) | `bypassPermissions` | ACP `default` or `dontAsk`. Conflicting launch flags such as `-y`, `--allowedTools` or `--settings` are refused. |
 | [Grok](../tests/acp_approvals.rs) | `--always-approve` and `yoloMode` | ACP `default` or `dontAsk`. OAR omits `yoloMode` and rejects `--always-approve` and `--yolo`. |
 | [Codex](../tests/codex_approvals.rs) | `approvalPolicy = "never"` and `danger-full-access` | App-server v2 uses `on-request` with the user reviewer. The sandbox defaults to `workspace-write` and `OAR_CODEX_SANDBOX=read-only` tightens it. Explicit sandbox overrides in `launch_args` still take precedence. |
 | [Muse](../tests/muse_approvals.rs) | `allowAll` | MSP uses `promptUnmatched` or `denyUnmatched` with the `:ask-me` profile. The CLI starts without `--disable-sandbox` and `--trust-workspace`. |

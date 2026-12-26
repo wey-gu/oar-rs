@@ -36,9 +36,9 @@ if session.features().configure {
 
 | 运行时 | 默认策略 | 宿主审批和自动拒绝 |
 | --- | --- | --- |
-| [Claude Code 2.1.274 及以上版本](../tests/claude_approvals.rs) | `--dangerously-skip-permissions` | 使用 `--permission-prompt-tool stdio`。宿主审批启用 `default`，自动拒绝启用 `dontAsk`。同时启用宿主问答时，自动拒绝改用 `default` 并通过标准输入拒绝工具请求 |
+| [Claude Code 2.1.274 及以上版本](../tests/claude_approvals.rs) | `--dangerously-skip-permissions` | 使用 `--permission-prompt-tool stdio`。宿主审批启用 `default`，自动拒绝启用 `dontAsk`。同时启用宿主问答时，自动拒绝改用 `default` 并通过标准输入拒绝工具请求。两者都禁止 `--allowedTools`、`--settings` 等会改变权限的启动参数 |
 | [Qwen Code 0.26.0 及以上版本](../tests/qwen_approvals.rs) | `--approval-mode yolo` | 两种策略都使用 `--approval-mode default`。收到 `can_use_tool` 时，宿主模式等待决定，自动拒绝模式直接返回拒绝。两者都禁止 `--allowed-tools`、`--allowedTools` 等冲突参数 |
-| [CodeBuddy](../tests/acp_approvals.rs) | `bypassPermissions` | 分别启用 ACP 的 `default` 和 `dontAsk`，拒绝 `-y`、`--allowedTools` 等冲突参数 |
+| [CodeBuddy](../tests/acp_approvals.rs) | `bypassPermissions` | 分别启用 ACP 的 `default` 和 `dontAsk`，拒绝 `-y`、`--allowedTools`、`--settings` 等冲突参数 |
 | [Grok](../tests/acp_approvals.rs) | `--always-approve` 和 `yoloMode` | 分别启用 `default` 和 `dontAsk`，省略 `yoloMode`，拒绝 `--always-approve` 和 `--yolo` |
 | [Codex](../tests/codex_approvals.rs) | `approvalPolicy = "never"` 和 `danger-full-access` | app-server v2 启用 `on-request` 和用户审核。默认使用 `workspace-write`，可通过 `OAR_CODEX_SANDBOX=read-only` 收紧权限。`launch_args` 中显式指定的沙箱参数仍然优先 |
 | [Muse](../tests/muse_approvals.rs) | `allowAll` | MSP 分别启用 `promptUnmatched` 和 `denyUnmatched`，均使用 `:ask-me` 人工审核配置，启动时不带 `--disable-sandbox` 和 `--trust-workspace` |

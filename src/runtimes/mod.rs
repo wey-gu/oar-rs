@@ -253,7 +253,7 @@ fn uri_drives_are_specific_to_windows() {
         cfg!(windows)
     );
 }
-// CodeBuddy and Qwen accept camelCase aliases. Normalize only the name
+// Claude, CodeBuddy and Qwen accept camelCase aliases. Normalize only the name
 // for conflict checks and keep the original arguments for the child.
 fn normalized_launch_flags(args: &[String]) -> Vec<String> {
     args.iter()

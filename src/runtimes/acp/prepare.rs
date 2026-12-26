@@ -148,8 +148,10 @@ fn check_codebuddy_args(o: &SessionOptions) -> Result<()> {
             &[
                 "-y",
                 "--dangerously-skip-permissions",
+                "--allow-dangerously-skip-permissions",
                 "--subagent-permission-mode",
                 "--allowed-tools",
+                "--settings",
             ],
         )?;
     }
