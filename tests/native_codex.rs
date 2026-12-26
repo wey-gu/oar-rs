@@ -354,6 +354,49 @@ async fn check_history(dir: &Path, base: &str, id: &str) {
 }
 #[tokio::test]
 #[ignore = "set OAR_TEST_CODEX_BIN for an installed native Codex app-server"]
+async fn native_codex_confirms_the_selected_sandbox_on_start_resume_and_fork() {
+    use std::time::Duration;
+    use tokio::time::timeout;
+    for (mode, sandbox) in [
+        ("read-only", "readOnly"),
+        ("workspace-write", "workspaceWrite"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (base, _, server) = provider(dir.path()).await;
+        let cmd = codex_command(dir.path(), &base);
+        let mut saved = None;
+        for method in ["thread/start", "thread/resume", "thread/fork"] {
+            let mut opts = native::isolated_options(&cmd)
+                .env("OAR_CODEX_SANDBOX", mode)
+                .model("gpt-5.4");
+            opts.resume = saved.clone();
+            opts.fork = (method == "thread/fork").then(SessionFork::default);
+            let session = timeout(Duration::from_secs(40), codex_runtime().open(opts))
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(session.records().iter().any(
+                |r| matches!(&r.record, Record::Frame{body} if body.ty==method
+                && body.native["approvalPolicy"]=="never" && body.native["sandbox"]["type"]==sandbox)
+            ));
+            if method == "thread/start" {
+                let turn = timeout(Duration::from_secs(40), session.prompt_and_wait("turn 1"));
+                assert!(
+                    turn.await
+                        .unwrap()
+                        .unwrap()
+                        .outcome()
+                        .is_some_and(TurnOutcome::is_completed)
+                );
+                saved = Some(session.id().to_owned());
+            }
+            session.dispose().await.unwrap();
+        }
+        server.abort();
+    }
+}
+#[tokio::test]
+#[ignore = "set OAR_TEST_CODEX_BIN for an installed native Codex app-server"]
 async fn native_codex_host_and_decline_handle_exec_approvals() {
     use std::time::Duration;
     use tokio::time::timeout;

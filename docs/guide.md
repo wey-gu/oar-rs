@@ -6,7 +6,7 @@
 
 A control can be accepted even if the turn later fails. Check both `run.control().ensure_accepted()?` and `run.outcome()`. Save the result of the prompt, dispose the session and then propagate the prompt error. This keeps failed turns from leaving a runtime running.
 
-Use a trusted working directory. Codex defaults to `approvalPolicy = "never"` and `danger-full-access` for upstream compatibility. Set `OAR_CODEX_SANDBOX=read-only` to restrict writes or set `native_permissions = Some("inherit".into())` to preserve the vendor's policy.
+Use a trusted working directory. Codex defaults to `approvalPolicy = "never"` and `danger-full-access` for upstream compatibility. Set `OAR_CODEX_SANDBOX=read-only` to restrict writes or set `native_permissions = Some("inherit".into())` to preserve the vendor's policy. With `read-only` or `workspace-write`, a session opens only after Codex confirms that sandbox. A sandbox argument in `launch_args` skips this check.
 
 - `Runtime::installation` probes local installation and version. `Runtime::session` uses a selected installation. `Runtime::open` probes and opens in one call. Set `OAR_<RUNTIME>_BIN` to an absolute executable path or a bare name, using underscores for dashes. An override is authoritative. Discovery ignores relative PATH entries and never substitutes the working directory for a missing home directory.
 - Use `installed_session_capabilities` with the actual installation before showing version-dependent options. `Session::features` reports available controls. Explicit shared placement is refused for built-in runtimes that have no admitted shared implementation.

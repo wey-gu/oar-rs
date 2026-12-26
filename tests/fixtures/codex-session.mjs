@@ -58,6 +58,7 @@ for await(const line of createInterface({input:process.stdin})){
       writeFileSync('session.jsonl','');
       settings={model:mode==='other-model'?'other':p.model??'initial',effort:p.config?.model_reasoning_effort??'low'};
       ok({thread:{id:threadId,name:mode==='named'?'existing':'',ephemeral:p.ephemeral===true,path:process.cwd()+'/session.jsonl'},
+        approvalPolicy:'never',sandbox:{type:'workspaceWrite',networkAccess:false},
         serviceTier:mode==='other-tier'?'flex':mode==='tier-default'?null:p.serviceTier??null,
         model:settings.model,reasoningEffort:settings.effort,runtimeWorkspaceRoots:mode==='no-roots'?[]:p.runtimeWorkspaceRoots});
       if(mode==='early')note('mcpServer/startupStatus/updated',{name:'x',status:'ready'});

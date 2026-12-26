@@ -41,6 +41,7 @@ pub(super) fn apply(o: &SessionOptions, params: &mut Value) {
 }
 
 pub(super) fn verify(o: &SessionOptions, method: &str, reply: &Value) -> Result<()> {
+    verify_sandbox(o, method, reply)?;
     if o.approvals.is_none()
         || !["approvalPolicy", "approvalsReviewer", "sandbox"]
             .iter()
@@ -68,6 +69,35 @@ pub(super) fn verify(o: &SessionOptions, method: &str, reply: &Value) -> Result<
         ));
     }
     Ok(())
+}
+
+/// A managed policy or a saved thread can widen the sandbox selected at launch.
+fn verify_sandbox(o: &SessionOptions, method: &str, reply: &Value) -> Result<()> {
+    if overrides_sandbox(&o.launch_args) {
+        return Ok(());
+    }
+    let Some(mode) = launch_sandbox(o) else {
+        return Ok(());
+    };
+    let sandbox = &reply["sandbox"];
+    let confirmed = match mode.as_str() {
+        "read-only" => sandbox["type"] == "readOnly" && sandbox["networkAccess"] == false,
+        // Windows can fall back to readOnly. Workspace network access is configurable.
+        "workspace-write" if o.approvals.is_none() => {
+            sandbox["type"] == "workspaceWrite" || sandbox["type"] == "readOnly"
+        }
+        _ => return Ok(()),
+    };
+    if confirmed && (o.approvals.is_some() || reply["approvalPolicy"] == "never") {
+        return Ok(());
+    }
+    let reported = |value: Option<&Value>| value.map_or("missing".into(), Value::to_string);
+    Err(Error::protocol(format!(
+        "Codex {method} did not confirm the requested {mode} sandbox (reported sandbox.type={}, networkAccess={}, approvalPolicy={})",
+        reported(sandbox.get("type")),
+        reported(sandbox.get("networkAccess")),
+        reported(reply.get("approvalPolicy")),
+    )))
 }
 
 pub(in crate::runtimes) fn response(

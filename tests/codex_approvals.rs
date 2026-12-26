@@ -111,6 +111,10 @@ async fn explicit_policy_takes_precedence_on_start_resume_and_fork() {
             ] {
                 let peer = Peer::new();
                 let mut opts = peer.options(Some(policy)).env("OAR_CODEX_SANDBOX", env);
+                if mode == "read-only" {
+                    let readback = json!({"approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":{"type":"readOnly","networkAccess":false}});
+                    opts = opts.env("READBACK", readback.to_string());
+                }
                 opts.native_permissions = Some("inherit".into());
                 if method != "thread/start" {
                     opts.resume = Some("saved".into())
@@ -180,6 +184,115 @@ async fn partial_or_conflicting_readback_refuses_open_unless_the_host_set_the_sa
             assert!(
                 matches!(result, Err(Error::UnsupportedOption{option,reason}) if option=="approvals" && reason.contains("did not confirm"))
             );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_selected_sandbox_must_be_confirmed_on_start_resume_and_fork() {
+    let read_only = json!({"type":"readOnly","networkAccess":false});
+    let full = json!({"type":"dangerFullAccess"});
+    let never = |sandbox: &Value| json!({"approvalPolicy":"never","sandbox":sandbox});
+    for (mode, body, allowed) in [
+        ("read-only", never(&read_only), true),
+        ("read-only", json!({}), false),
+        ("read-only", json!({"sandbox":read_only}), false),
+        ("read-only", never(&full), false),
+        ("read-only", never(&json!({"type":"readOnly"})), false),
+        (
+            "read-only",
+            never(&json!({"type":"readOnly","networkAccess":true})),
+            false,
+        ),
+        (
+            "read-only",
+            never(&json!({"type":"workspaceWrite","networkAccess":false})),
+            false,
+        ),
+        (
+            "read-only",
+            json!({"approvalPolicy":"on-request","sandbox":read_only}),
+            false,
+        ),
+        (
+            "workspace-write",
+            never(&json!({"type":"workspaceWrite","networkAccess":true})),
+            true,
+        ),
+        ("workspace-write", never(&read_only), true),
+        ("workspace-write", json!({}), false),
+        ("workspace-write", never(&full), false),
+        (
+            "workspace-write",
+            never(&json!({"type":"externalSandbox"})),
+            false,
+        ),
+        (
+            "workspace-write",
+            json!({"approvalPolicy":"on-request","sandbox":{"type":"workspaceWrite"}}),
+            false,
+        ),
+    ] {
+        for method in ["thread/start", "thread/resume", "thread/fork"] {
+            let peer = Peer::new();
+            let mut opts = peer
+                .options(None)
+                .env("OAR_CODEX_SANDBOX", mode)
+                .env("READBACK", body.to_string());
+            if method != "thread/start" {
+                opts.resume = Some("saved".into())
+            }
+            if method == "thread/fork" {
+                opts.fork = Some(SessionFork::default())
+            }
+            match peer.open(opts).await {
+                Ok(session) => {
+                    session.dispose().await.unwrap();
+                    assert!(allowed, "{mode} {method} accepted {body}");
+                }
+                Err(error) => {
+                    let error = error.to_string();
+                    let expected =
+                        format!("Codex {method} did not confirm the requested {mode} sandbox");
+                    assert!(!allowed && error.contains(&expected), "{body}: {error}");
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn read_only_is_checked_with_approvals_and_yields_to_host_settings() {
+    let approved = json!({"approvalPolicy":"on-request","approvalsReviewer":"user"});
+    let mut confirmed = approved.clone();
+    confirmed["sandbox"] = json!({"type":"readOnly","networkAccess":false});
+    let mut widened = approved.clone();
+    widened["sandbox"] = json!({"type":"workspaceWrite","networkAccess":false});
+    for policy in [ApprovalPolicy::Host, ApprovalPolicy::Decline] {
+        for (body, allowed) in [(&confirmed, true), (&approved, false), (&widened, false)] {
+            let peer = Peer::new();
+            let mut opts = peer
+                .options(Some(policy))
+                .env("OAR_CODEX_SANDBOX", "read-only")
+                .env("READBACK", body.to_string());
+            opts.native_permissions = Some("inherit".into());
+            let result = peer.open(opts).await;
+            assert_eq!(result.is_ok(), allowed, "{body}");
+            if let Ok(session) = result {
+                session.dispose().await.unwrap()
+            }
+        }
+    }
+    for mode in ["read-only", "workspace-write"] {
+        for inherit in [false, true] {
+            let peer = Peer::new();
+            let mut opts = peer.options(None).env("OAR_CODEX_SANDBOX", mode);
+            if inherit {
+                opts.native_permissions = Some("inherit".into());
+            } else {
+                opts.launch_args = vec!["--sandbox".into(), "danger-full-access".into()];
+            }
+            peer.open(opts).await.unwrap().dispose().await.unwrap();
         }
     }
 }
