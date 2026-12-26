@@ -209,8 +209,13 @@ mod tests {
             return;
         };
         let (p, helper) = tree().await;
-        // Let the independent guardian verify the host/child relationship.
-        tokio::time::sleep(Duration::from_millis(350)).await;
+        // The guardian reads its control pipe only after it has verified the
+        // host/child relationship. More ignored lines than the pipe can buffer
+        // cannot all be written before that.
+        let ignored = [[b'-'; 1023].as_slice(), b"\n"].concat().repeat(128);
+        let mut control = p.guardian.0.lock().await;
+        control.as_mut().unwrap().write_all(&ignored).await.unwrap();
+        drop(control);
         std::fs::write(path, format!("{} {helper}", p.pid)).unwrap();
         tokio::time::sleep(Duration::from_secs(10)).await;
         p.close().await.unwrap();
